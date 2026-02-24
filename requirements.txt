@@ -1,0 +1,8 @@
+# Deepwater
+Deepwater @ git+https://github.com/DanielGove/Deepwater.git@main
+
+# Fast JSON codec
+orjson>=3.11.0
+
+# WS client
+websocket-client>=1.9.0

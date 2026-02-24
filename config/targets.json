@@ -1,0 +1,30 @@
+{
+  "tokens": {
+    "WBNB": { "address": "0xbb4cdB9CBd36B01bD1cBaEBF2De08d9173bc095c", "decimals": 18 },
+    "BTCB": { "address": "0x7130d2A12B9BCbFAe4f2634d864A1Ee1Ce3Ead9c", "decimals": 18 },
+    "ETH": { "address": "0x2170Ed0880ac9A755fd29B2688956BD959F933F8", "decimals": 18 },
+    "USDT": { "address": "0x55d398326f99059fF775485246999027B3197955", "decimals": 18 },
+    "USDC": { "address": "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d", "decimals": 18 },
+    "FDUSD": { "address": "0xc5f0f7B66764F6EC8C8DFF7bA683102295E16409", "decimals": 18 },
+    "DAI": { "address": "0x1AF3F329e8BE154074D8769D1FFa4eE058B1DBc3", "decimals": 18 },
+    "BUSD": { "address": "0xe9e7CEA3DedcA5984780Bafc599bD69ADd087D56", "decimals": 18 }
+  },
+  "groups": {
+    "majors": ["WBNB", "BTCB", "ETH"],
+    "stables": ["USDT", "USDC", "FDUSD", "DAI", "BUSD"]
+  },
+  "profiles": {
+    "pancake_v2_majors_stables": {
+      "sources": [
+        {
+          "name": "PCS_V2",
+          "kind": "pancake_v2_factory",
+          "factory": "0xCa143Ce32Fe78f1f7019d7d551a6402fC5350c73",
+          "groups": ["majors", "stables"],
+          "events": ["sync", "swap", "mint", "burn"],
+          "exclude_pairs": []
+        }
+      ]
+    }
+  }
+}

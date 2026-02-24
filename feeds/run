@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+WS_URL="${WS_URL:-ws://127.0.0.1:8546}"
+WS_ORIGIN="${WS_ORIGIN:-}"
+RPC_HTTP_URL="${RPC_HTTP_URL:-http://127.0.0.1:8545}"
+BASE_PATH="${BASE_PATH:-$ROOT_DIR/data/bsc-main}"
+TARGETS_CONFIG="${TARGETS_CONFIG:-$ROOT_DIR/config/targets.json}"
+TARGETS_PROFILE="${TARGETS_PROFILE:-pancake_v2_majors_stables}"
+LOG_FILTERS="${LOG_FILTERS:-}"
+STATE_TAGS="${STATE_TAGS:-}"
+
+PY="$ROOT_DIR/venv/bin/python"
+if [ ! -x "$PY" ]; then
+  PY="python3"
+fi
+
+LOG_DIR="$SCRIPT_DIR/logs"
+PID_DIR="$SCRIPT_DIR/pids"
+INGEST_SOCK="$PID_DIR/ingest.sock"
+STATE_SOCK="$PID_DIR/state.sock"
+
+mkdir -p "$LOG_DIR" "$PID_DIR" "$BASE_PATH"
+
+INGEST_ARGS=()
+if [ -f "$TARGETS_CONFIG" ]; then
+  INGEST_ARGS+=(--targets-config "$TARGETS_CONFIG" --targets-profile "$TARGETS_PROFILE" --rpc-http-url "$RPC_HTTP_URL")
+fi
+
+if [ -n "$LOG_FILTERS" ]; then
+  IFS=',' read -ra FILTERS <<< "$LOG_FILTERS"
+  for f in "${FILTERS[@]}"; do
+    [ -n "$f" ] && INGEST_ARGS+=(--log-filter "$f")
+  done
+fi
+
+STATE_ARGS=()
+if [ -f "$TARGETS_CONFIG" ]; then
+  STATE_ARGS+=(--targets-config "$TARGETS_CONFIG" --targets-profile "$TARGETS_PROFILE" --rpc-http-url "$RPC_HTTP_URL")
+fi
+if [ -n "$STATE_TAGS" ]; then
+  STATE_ARGS+=(--tags "$STATE_TAGS")
+fi
+
+echo "starting bsc ingest"
+echo "  ws_url=$WS_URL"
+echo "  rpc_http_url=$RPC_HTTP_URL"
+echo "  base_path=$BASE_PATH"
+echo "  targets_profile=$TARGETS_PROFILE"
+
+INGEST_WS_ORIGIN_ARGS=()
+if [ -n "$WS_ORIGIN" ]; then
+  INGEST_WS_ORIGIN_ARGS=(--ws-origin "$WS_ORIGIN")
+fi
+
+PYTHONPATH="$ROOT_DIR" nohup "$PY" "$SCRIPT_DIR/bsc_ingest_daemon.py" \
+  --ws-url "$WS_URL" \
+  --base-path "$BASE_PATH" \
+  --control-sock "$INGEST_SOCK" \
+  "${INGEST_WS_ORIGIN_ARGS[@]}" \
+  "${INGEST_ARGS[@]}" \
+  > "$LOG_DIR/ingest.log" 2>&1 &
+echo $! > "$PID_DIR/ingest.pid"
+
+sleep 1
+if ! kill -0 "$(cat "$PID_DIR/ingest.pid")" 2>/dev/null; then
+  echo "ingest failed, see $LOG_DIR/ingest.log"
+  exit 1
+fi
+
+echo "starting bsc state daemon"
+PYTHONPATH="$ROOT_DIR" nohup "$PY" "$SCRIPT_DIR/state_daemon.py" \
+  --base-path "$BASE_PATH" \
+  --control-sock "$STATE_SOCK" \
+  "${STATE_ARGS[@]}" \
+  > "$LOG_DIR/state.log" 2>&1 &
+echo $! > "$PID_DIR/state.pid"
+
+echo "running"
+echo "logs: tail -f feeds/logs/ingest.log feeds/logs/state.log"
+echo "stop: ./feeds/stop"

@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+PY="${PY:-$ROOT_DIR/venv/bin/python}"
+MODE="${1:-engine}"
+if [ $# -gt 0 ]; then
+  shift
+fi
+
+if [ ! -x "$PY" ]; then
+  PY="python3"
+fi
+
+WINDOW_SECONDS="${WINDOW_SECONDS:-60}"
+STRATEGY="${STRATEGY:-noop}"
+RUN_ID="${RUN_ID:-RUN1}"
+OUT_DIR="${OUT_DIR:-$ROOT_DIR/out/backtest/$RUN_ID}"
+MANIFEST_PATH="$OUT_DIR/engine-manifest.json"
+
+mkdir -p "$OUT_DIR"
+
+print_ctx() {
+  echo "mode=$MODE seconds=$WINDOW_SECONDS strategy=$STRATEGY run_id=$RUN_ID"
+}
+
+run_engine() {
+  "$PY" "$ROOT_DIR/backtest/engine.py" \
+    --seconds "$WINDOW_SECONDS" \
+    --strategy "$STRATEGY" \
+    --run-id "$RUN_ID" \
+    --manifest-path "$MANIFEST_PATH" \
+    "$@"
+}
+
+run_determinism() {
+  "$PY" "$ROOT_DIR/tools/replay_determinism_check.py" \
+    --seconds "$WINDOW_SECONDS" \
+    --strategy "$STRATEGY" \
+    --run-id "$RUN_ID" \
+    "$@"
+}
+
+usage() {
+  cat <<'USAGE'
+Usage:
+  ./tools/run_backtest <mode> [extra-args]
+
+Modes:
+  engine
+  determinism
+  all
+
+Key env vars:
+  WINDOW_SECONDS, STRATEGY, RUN_ID, OUT_DIR, PY
+USAGE
+}
+
+case "$MODE" in
+  engine)
+    print_ctx
+    run_engine "$@"
+    ;;
+  determinism)
+    print_ctx
+    run_determinism "$@"
+    ;;
+  all)
+    print_ctx
+    run_engine
+    run_determinism
+    ;;
+  -h|--help|help)
+    usage
+    exit 0
+    ;;
+  *)
+    echo "unknown mode: $MODE"
+    usage
+    exit 2
+    ;;
+esac
+
+echo "artifacts: $OUT_DIR"
